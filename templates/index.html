@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>勤怠打刻アプリ</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+    <div class="container py-4">
+
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <div>
+                <h1 class="mb-1">勤怠打刻アプリ</h1>
+                <p class="text-muted mb-0">打刻・休憩・中抜けを管理できます</p>
+            </div>
+            <div>
+                <a href="/monthly?employee_code={{ employee_code }}" class="btn btn-outline-primary">月次一覧</a>
+            </div>
+        </div>
+
+        <div class="card mb-4">
+            <div class="card-body">
+                <h2 class="h4 mb-3">表示条件</h2>
+                <form action="/" method="get" class="row g-2 align-items-end">
+                    <div class="col-md-3">
+                        <label for="employee_code" class="form-label">社員番号</label>
+                        <input type="text" id="employee_code" name="employee_code" value="{{ employee_code }}" class="form-control" placeholder="例: 1001">
+                    </div>
+                    <div class="col-md-3">
+                        <label for="date" class="form-label">日付</label>
+                        <input type="date" id="date" name="date" value="{{ selected_date }}" class="form-control">
+                    </div>
+                    <div class="col-auto">
+                        <button type="submit" class="btn btn-primary">社員番号を設定</button>
+                    </div>
+                    <div class="col-auto">
+                        <a href="/" class="btn btn-outline-secondary">リセット</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div class="alert alert-secondary">
+            <strong>社員番号:</strong> {{ employee_code if employee_code else "未入力" }}<br>
+            <strong>表示日:</strong> {{ selected_date }}<br>
+            <strong>状態:</strong> {{ status }}
+        </div>
+
+        {% with messages = get_flashed_messages() %}
+            {% if messages %}
+                {% for message in messages %}
+                    <div class="alert alert-info">{{ message }}</div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
+        <div class="card mb-4">
+            <div class="card-body">
+                <h2 class="h4 mb-3">本日の集計</h2>
+                <div class="row">
+                    <div class="col-md-3 col-6 mb-2">
+                        <div class="border rounded p-3 bg-white">
+                            <div class="text-muted small">総拘束時間</div>
+                            <div class="fw-bold">{{ format_minutes(summary.total_work) }}</div>
+                        </div>
+                    </div>
+                    <div class="col-md-3 col-6 mb-2">
+                        <div class="border rounded p-3 bg-white">
+                            <div class="text-muted small">休憩時間</div>
+                            <div class="fw-bold">{{ format_minutes(summary.break_total) }}</div>
+                        </div>
+                    </div>
+                    <div class="col-md-3 col-6 mb-2">
+                        <div class="border rounded p-3 bg-white">
+                            <div class="text-muted small">中抜け時間</div>
+                            <div class="fw-bold">{{ format_minutes(summary.outing_total) }}</div>
+                        </div>
+                    </div>
+                    <div class="col-md-3 col-6 mb-2">
+                        <div class="border rounded p-3 bg-white">
+                            <div class="text-muted small">実働時間</div>
+                            <div class="fw-bold text-primary">{{ format_minutes(summary.actual_work) }}</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card mb-4">
+            <div class="card-body">
+                <h2 class="h4 mb-3">打刻ボタン</h2>
+
+                <div class="d-flex flex-wrap gap-2 mb-3">
+                    <form action="/clock_in" method="post">
+                        <input type="hidden" name="employee_code" value="{{ employee_code }}">
+                        <button type="submit" class="btn btn-success"
+                            {% if (not is_today) or (employee_code and "clock_in" not in allowed_actions) %}disabled{% endif %}>
+                            出勤
+                        </button>
+                    </form>
+
+                    <form action="/clock_out" method="post">
+                        <input type="hidden" name="employee_code" value="{{ employee_code }}">
+                        <button type="submit" class="btn btn-dark"
+                            {% if (not is_today) or ("clock_out" not in allowed_actions) %}disabled{% endif %}>
+                            退勤
+                        </button>
+                    </form>
+
+                    <form action="/break_start" method="post">
+                        <input type="hidden" name="employee_code" value="{{ employee_code }}">
+                        <button type="submit" class="btn btn-warning"
+                            {% if (not is_today) or ("break_start" not in allowed_actions) %}disabled{% endif %}>
+                            休憩開始
+                        </button>
+                    </form>
+
+                    <form action="/break_end" method="post">
+                        <input type="hidden" name="employee_code" value="{{ employee_code }}">
+                        <button type="submit" class="btn btn-outline-warning"
+                            {% if (not is_today) or ("break_end" not in allowed_actions) %}disabled{% endif %}>
+                            休憩終了
+                        </button>       
+                    </form>
+
+                    <form action="/outing_start" method="post">
+                        <input type="hidden" name="employee_code" value="{{ employee_code }}">
+                        <button type="submit" class="btn btn-danger"
+                            {% if (not is_today) or ("outing_start" not in allowed_actions) %}disabled{% endif %}>
+                            中抜け開始
+                        </button>
+                    </form>
+
+                    <form action="/outing_end" method="post">
+                        <input type="hidden" name="employee_code" value="{{ employee_code }}">
+                        <button type="submit" class="btn btn-outline-danger"
+                            {% if (not is_today) or ("outing_end" not in allowed_actions) %}disabled{% endif %}>
+                            中抜け終了
+                        </button>
+                    </form>
+                </div>
+
+                <p class="text-muted mb-0">
+                    押せないボタンは、現在の状態では使用できません。過去日を表示中は打刻できません。
+                </p>
+            </div>
+        </div>
+
+        <div class="card mb-4 border-warning">
+            <div class="card-body">
+                <h2 class="h4 mb-3 text-warning-emphasis">開発用操作</h2>
+
+                <div class="d-flex flex-wrap gap-2">
+                    <form action="/undo_last" method="post">
+                        <button type="submit" class="btn btn-outline-secondary">最新打刻を取り消す</button>
+                    </form>
+
+                    <form action="/reset_today" method="post"
+                          onsubmit="return confirm('本日の打刻をすべて削除しますか？');">
+                        <button type="submit" class="btn btn-outline-danger">本日分をリセット</button>
+                    </form>
+                </div>
+
+                {% if not is_today %}
+                    <p class="text-muted mt-3 mb-0">過去日表示中のため、打刻はできません。削除のみ可能です。</p>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-body">
+                <h2 class="h4 mb-3">本日の打刻履歴</h2>
+
+                {% if events %}
+                    <div class="table-responsive">
+                        <table class="table table-bordered table-striped align-middle">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>打刻順</th>
+                                    <th>種別</th>
+                                    <th>時刻</th>
+                                    <th>編集</th>
+                                    <th>削除</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for event in events %}
+                                <tr>
+                                    <td>{{ loop.index }}</td>
+                                    <td>{{ event_type_label(event["event_type"]) }}</td>
+                                    <td>{{ event["event_time"] }}</td>
+                                    <td>
+                                        <a href="/edit_event/{{ event['id'] }}" class="btn btn-sm btn-outline-primary">編集</a>
+                                    </td>
+                                    <td>
+                                        <form action="/delete_event/{{ event['id'] }}" method="post"
+                                            onsubmit="return confirm('この打刻を削除しますか？');">
+                                            <input type="hidden" name="selected_date" value="{{ selected_date }}">
+                                            <input type="hidden" name="employee_code" value="{{ employee_code }}">
+                                            <button type="submit" class="btn btn-sm btn-outline-danger">削除</button>
+                                        </form>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    <p class="text-muted mb-0">本日の打刻はまだありません。</p>
+                {% endif %}
+            </div>
+        </div>
+
+    </div>
+</body>
+</html>
